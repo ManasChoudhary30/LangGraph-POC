@@ -1,0 +1,30 @@
+# --- IncidentIQ LangGraph MVP ---
+# Core orchestration (open-source, MIT, no API key needed to run):
+langgraph>=1.0
+langchain>=1.0
+langchain-core>=1.0
+
+# Config / structured output (already core to your FastAPI + Pydantic stack):
+pydantic>=2
+pyyaml>=6            # settings live in config.yaml
+python-dotenv>=1     # API keys / overrides from .env
+httpx>=0.27          # retriever.py 'vector_db' mode (talks to your :8001 service)
+
+# Dashboard UI (search box + presentable results):
+streamlit>=1.36
+
+# --- Optional LLM providers (install ONLY the one you use) ---
+# The MVP runs fully offline in MOCK mode with none of these installed.
+# Pick a provider, get its key (see README), then install its package:
+#
+#   Google Gemini (has a genuinely FREE tier -> recommended for the MVP):
+# langchain-google-genai>=2
+#
+#   Anthropic Claude:
+# langchain-anthropic>=0.3
+#
+#   OpenAI:
+# langchain-openai>=0.3
+#
+#   Groq (free tier, fast):
+# langchain-groq>=0.3
