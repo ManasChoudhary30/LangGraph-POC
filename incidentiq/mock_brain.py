@@ -1,9 +1,11 @@
 """Deterministic offline "brain".
 
 When no LLM key is configured, these functions stand in for the model and
-return the SAME Pydantic schemas the real path produces. They reproduce the
-worked example from the strategy doc (the 2pm checkout timeout) so the whole
-gated loop can be demonstrated with zero external dependencies.
+return the SAME Pydantic schemas the real path produces, so the whole flow
+(normalize -> classify -> retrieve -> dedupe -> rca -> resolution) can be
+demonstrated with zero external dependencies. The RCA and resolution are
+grounded in the retrieved past incidents + runbooks, mirroring the RAG-only
+real path.
 """
 
 from __future__ import annotations
@@ -13,12 +15,10 @@ from typing import Any
 from .schemas import (
     Category,
     Classification,
-    InvestigationPlan,
     NormalizedTicket,
     Resolution,
     RootCauseAnalysis,
     Severity,
-    ToolCall,
 )
 
 
@@ -49,59 +49,6 @@ def classify(_normalized: dict[str, Any]) -> Classification:
         confidence=0.72,
         rationale="User-facing checkout timeouts; likely app/DB interaction "
         "rather than pure network or security.",
-    )
-
-
-def plan(_state: dict[str, Any]) -> InvestigationPlan:
-    return InvestigationPlan(
-        hypothesis="A recent checkout deploy exhausted the DB connection pool, "
-        "causing timeouts (matches past incident #4471).",
-        steps=[
-            "Check checkout health & error rate for the last 2h",
-            "Look for deployments to checkout around 14:00",
-            "Inspect DB connection-pool metrics (per #4471)",
-            "Rule out payment-API latency",
-            "Correlate on the timeline and follow runbook RB-142",
-        ],
-    )
-
-
-def decide_next_action(state: dict[str, Any]) -> ToolCall:
-    """Pick the next tool based on how much evidence we already have.
-
-    The scripted order mirrors the doc's "loop in action":
-    splunk -> deploy_api -> db_monitor -> (enough) DONE.
-    """
-    seen = {e["source"] for e in state.get("evidence", [])}
-    if "splunk" not in seen:
-        return ToolCall(
-            tool="splunk_search",
-            query="checkout errors last 2h",
-            reason="Establish whether errors spiked and when.",
-        )
-    if "deploy_api" not in seen:
-        return ToolCall(
-            tool="deploy_api",
-            query="checkout deploys last 3h",
-            reason="A spike needs a cause — check for a recent deploy.",
-        )
-    if "db_monitor" not in seen:
-        return ToolCall(
-            tool="db_monitor",
-            query="checkout DB connection pool",
-            reason="Deploy at 13:58 may have exhausted the pool (per #4471).",
-        )
-    return ToolCall(
-        tool="DONE",
-        query="",
-        reason="Deploy -> pool exhaustion -> timeouts is correlated; enough to explain it.",
-    )
-
-
-def correlate(_state: dict[str, Any]) -> str:
-    return (
-        "13:58 checkout deploy (build 2f9a1c) -> DB connection pool saturated "
-        "by 13:59 -> checkout timeouts spike at 14:03. Matches past incident #4471."
     )
 
 

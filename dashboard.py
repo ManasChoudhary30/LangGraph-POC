@@ -2,8 +2,7 @@
 
 A Streamlit UI over the LangGraph investigation. Type an incident description,
 click Investigate, and see the whole pipeline: normalization, RAG search,
-dedupe/triage, the agent tool-loop evidence, the root-cause analysis, and the
-resolution steps.
+dedupe/triage, the root-cause analysis, and the resolution steps.
 
 Run it:
     streamlit run dashboard.py
@@ -42,10 +41,8 @@ st.set_page_config(page_title="IncidentIQ", page_icon="🛠️", layout="wide")
 # --------------------------------------------------------------------------- #
 # Run the graph in a subprocess so the chosen key is picked up immediately.    #
 # --------------------------------------------------------------------------- #
-def run_investigation(query: str, provider_choice: str, api_key: str,
-                      max_iters: int) -> dict:
+def run_investigation(query: str, provider_choice: str, api_key: str) -> dict:
     env = dict(os.environ)
-    env["MAX_ITERATIONS"] = str(max_iters)
     prov = PROVIDERS.get(provider_choice)
     if prov is None:
         env["FORCE_MOCK"] = "true"           # Mock selected -> offline scripted brain
@@ -82,11 +79,9 @@ with st.sidebar:
             st.caption("Free key: https://aistudio.google.com/apikey")
     else:
         st.caption("No key needed. Runs the scripted offline demo.")
-    max_iters = st.slider("Investigation step budget", 1, 10, 6,
-                          help="Caps the agent's plan→act→observe→decide loop.")
     st.divider()
     st.caption("Flow: normalize → classify → retrieve → dedupe → RCA → "
-               "resolution  ·  RAG-only (live tools disabled)")
+               "resolution")
 
 
 # --------------------------------------------------------------------------- #
@@ -105,7 +100,7 @@ go = st.button("🔍 Investigate", type="primary", width='stretch')
 if go:
     with st.spinner("Investigating…"):
         try:
-            result = run_investigation(query, provider_choice, api_key, max_iters)
+            result = run_investigation(query, provider_choice, api_key)
             st.session_state["result"] = result
         except Exception as exc:  # noqa: BLE001
             st.session_state["result"] = None

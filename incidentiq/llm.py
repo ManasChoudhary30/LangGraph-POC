@@ -1,7 +1,7 @@
 """LLM router — multi-model routing with a mock fallback.
 
 `structured(tier, Schema, ...)` returns a validated Pydantic object, which is
-how every node gets schema-safe output. The tier ("cheap" | "mid" | "strong")
+how every node gets schema-safe output. The tier ("cheap" | "strong")
 selects the model per the strategy's cost-aware routing.
 """
 

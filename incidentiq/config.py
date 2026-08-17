@@ -52,12 +52,10 @@ class Settings:
         # --- provider + model routing (env overrides YAML) ------------------
         self.llm_provider = os.getenv("LLM_PROVIDER", cfg.get("llm_provider", "google_genai"))
         self.cheap_model = os.getenv("CHEAP_MODEL", models.get("cheap", "gemini-3.5-flash-lite"))
-        self.mid_model = os.getenv("MID_MODEL", models.get("mid", "gemini-3.5-flash-lite"))
         self.strong_model = os.getenv("STRONG_MODEL", models.get("strong", "gemini-3.5-flash-lite"))
 
         # --- run controls ---------------------------------------------------
         self.force_mock = _as_bool(os.getenv("FORCE_MOCK", run.get("force_mock", False)))
-        self.max_iterations = int(os.getenv("MAX_ITERATIONS", run.get("max_iterations", 4)))
 
         # --- retriever (RAG source) ----------------------------------------
         self.retriever_mode = os.getenv("RETRIEVER_MODE", retr.get("mode", "canned"))
@@ -75,7 +73,7 @@ class Settings:
     # ---- derived helpers ---------------------------------------------------
     @property
     def tier_models(self) -> dict[str, str]:
-        return {"cheap": self.cheap_model, "mid": self.mid_model, "strong": self.strong_model}
+        return {"cheap": self.cheap_model, "strong": self.strong_model}
 
     @property
     def _provider_key(self) -> str | None:

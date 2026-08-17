@@ -15,27 +15,6 @@ CLASSIFY_SYS = (
     "symptom and affected service. Give a short rationale and a confidence."
 )
 
-PLAN_SYS = (
-    "You are an SRE investigation planner (Agent 1). Given a normalized "
-    "incident and retrieved memory (past incidents + runbooks), write a short "
-    "ordered investigation plan and a leading hypothesis. The plan should test "
-    "the hypothesis using the available tools. Reason over the retrieved "
-    "context — do not fill a fixed template."
-)
-
-DECIDE_SYS = (
-    "You are an SRE investigation agent (Agent 2) running a plan->act->observe"
-    "->decide loop. Given the plan, evidence gathered so far, and the tool "
-    "catalogue, choose the single most useful next tool to call, or return "
-    "tool='DONE' when you have enough correlated evidence to explain the "
-    "incident. Never repeat a tool call that already produced its answer."
-)
-
-CORRELATE_SYS = (
-    "You correlate the collected evidence into a single causal timeline in one "
-    "or two sentences (e.g. 'X at 13:58 -> Y -> Z at 14:03'). Be concrete."
-)
-
 RCA_SYS = (
     "You are a senior SRE writing a grounded root-cause analysis. Base it ONLY "
     "on the retrieved similar PAST INCIDENTS and RUNBOOKS provided (this build "
@@ -70,12 +49,3 @@ def context_block(state: dict) -> str:
     for doc in mem.get("hits", []):
         lines.append(f"  [{doc['id']}] ({doc['kind']}) {doc['title']}: {doc['summary']}")
     return "\n".join(lines)
-
-
-def evidence_block(state: dict) -> str:
-    ev = state.get("evidence", [])
-    if not ev:
-        return "(no evidence gathered yet)"
-    return "\n".join(
-        f"  {i + 1}. [{e['source']}] {e['result']}" for i, e in enumerate(ev)
-    )

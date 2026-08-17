@@ -1,18 +1,17 @@
 """End-to-end demo of the IncidentIQ LangGraph investigation.
 
-You give it a PROBLEM STATEMENT (a search query); the graph searches memory,
-runs the agent tool-loop to gather evidence, then generates a root-cause
-analysis and concrete resolution steps.
+You give it a PROBLEM STATEMENT (a search query); the graph searches incident
+memory, triages the ticket, then generates a root-cause analysis and concrete
+resolution steps grounded in the retrieved past incidents + runbooks.
 
 Usage:
     python run_demo.py
     python run_demo.py "Checkout page is timing out for some users since 2pm."
     python run_demo.py "Users can't log in, seeing 500 errors on the auth service"
 
-Runs fully offline in MOCK mode when no API key is set (see .env.example). In
-mock mode the deep investigation is the scripted checkout example, but your
-query still flows through normalization and retrieval so you can watch the
-graph react to it.
+Runs fully offline in MOCK mode when no API key is set. In mock mode the RCA and
+resolution are drawn from the closest retrieved past incident; add a real model
+(see README) to have it reason over an arbitrary query.
 """
 
 from __future__ import annotations
@@ -46,8 +45,8 @@ def main() -> None:
     hr(f"IncidentIQ — LangGraph investigation   [{mode}]")
     print(f"Problem statement (query): {query!r}")
 
-    # Build and run the graph to completion. No checkpointer / no HITL, so a
-    # single .invoke() runs the whole flow and returns the final state.
+    # Build and run the graph to completion. A single .invoke() runs the whole
+    # flow and returns the final state.
     graph = build_graph()
     final = graph.invoke({"query": query})
 

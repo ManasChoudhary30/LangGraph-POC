@@ -46,21 +46,6 @@ class Classification(BaseModel):
     rationale: str
 
 
-class InvestigationPlan(BaseModel):
-    """Agent 1 output — an ordered, reviewable plan built from RAG context."""
-
-    steps: list[str] = Field(description="Ordered investigation steps.")
-    hypothesis: str = Field(description="Leading hypothesis to test first.")
-
-
-class ToolCall(BaseModel):
-    """Agent 2 decision — which tool to call next, or stop."""
-
-    tool: str = Field(description="Tool name to call, or 'DONE' to stop.")
-    query: str = Field(default="", description="Argument/query for the tool.")
-    reason: str = Field(description="Why this step, in one line.")
-
-
 class RootCauseAnalysis(BaseModel):
     """Steps 11-12 — grounded root-cause analysis (the WHY)."""
 

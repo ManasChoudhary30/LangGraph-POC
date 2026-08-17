@@ -16,19 +16,15 @@ import re
 from typing import Any
 
 from . import mock_brain, prompts
-from .config import settings
 from .llm import router
 from .retriever import retrieve
 from .schemas import (
     Classification,
-    InvestigationPlan,
     NormalizedTicket,
     Resolution,
     RootCauseAnalysis,
-    ToolCall,
 )
 from .state import InvestigationState
-from .tools import run_tool, tool_catalog
 
 
 # --------------------------------------------------------------------------- #
@@ -107,72 +103,6 @@ def dedupe_node(state: InvestigationState) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- #
-# Agent 1 — investigation planning from RAG context.                           #
-# --------------------------------------------------------------------------- #
-def plan_node(state: InvestigationState) -> dict[str, Any]:
-    if router.mock:
-        result: InvestigationPlan = mock_brain.plan(state)
-    else:
-        user = prompts.context_block(state) + f"\n\nTOOLS:\n{tool_catalog()}"
-        result = router.structured("mid", InvestigationPlan, prompts.PLAN_SYS, user)
-    return {
-        "plan": result.model_dump(mode="json"),
-        "iterations": 0,
-        "max_iterations": settings.max_iterations,
-        "evidence": [],
-    }
-
-
-# --------------------------------------------------------------------------- #
-# Agent 2 — the plan -> act -> observe -> decide loop.                         #
-#                                                                             #
-# NOTE: these nodes (and tools.py) are NOT wired into the current graph — the  #
-# build is RAG-only. They're kept for when real monitoring/MCP tools exist;    #
-# see the commented block in graph.py to re-enable them.                       #
-# --------------------------------------------------------------------------- #
-def decide_node(state: InvestigationState) -> dict[str, Any]:
-    """Choose the next tool to call, or stop."""
-    if router.mock:
-        action: ToolCall = mock_brain.decide_next_action(state)
-    else:
-        user = (
-            f"PLAN:\n{state['plan']}\n\n"
-            f"EVIDENCE SO FAR:\n{prompts.evidence_block(state)}\n\n"
-            f"TOOL CATALOGUE:\n{tool_catalog()}"
-        )
-        action = router.structured("mid", ToolCall, prompts.DECIDE_SYS, user)
-    done = action.tool.upper() == "DONE"
-    return {"next_action": None if done else action.model_dump(mode="json")}
-
-
-def act_node(state: InvestigationState) -> dict[str, Any]:
-    """Execute the chosen tool and append the observation to the evidence log."""
-    action = state["next_action"]
-    assert action is not None  # routed here only when an action exists
-    observation = run_tool(action["tool"], action.get("query", ""))
-    observation["reason"] = action.get("reason", "")
-    return {
-        "evidence": [observation],       # additive reducer appends this
-        "iterations": state["iterations"] + 1,
-    }
-
-
-def correlate_node(state: InvestigationState) -> dict[str, Any]:
-    if router.mock:
-        text = mock_brain.correlate(state)
-    else:
-        user = f"EVIDENCE:\n{prompts.evidence_block(state)}"
-        # Reuse the strong tier for the causal reasoning; wrap in a 1-field schema.
-        from pydantic import BaseModel, Field
-
-        class _Corr(BaseModel):
-            timeline: str = Field(description="One or two sentence causal timeline.")
-
-        text = router.structured("mid", _Corr, prompts.CORRELATE_SYS, user).timeline
-    return {"correlation": text}
-
-
-# --------------------------------------------------------------------------- #
 # RCA (the WHY) then Resolution (the WHAT-TO-DO) — the two outputs we want.     #
 # --------------------------------------------------------------------------- #
 def rca_node(state: InvestigationState) -> dict[str, Any]:
@@ -200,22 +130,3 @@ def resolution_node(state: InvestigationState) -> dict[str, Any]:
         )
         result = router.structured("strong", Resolution, prompts.RESOLUTION_SYS, user)
     return {"resolution": result.model_dump(mode="json")}
-
-
-# --------------------------------------------------------------------------- #
-# Conditional-edge router — this is what makes the tool loop a LOOP.           #
-# --------------------------------------------------------------------------- #
-def route_after_decide(state: InvestigationState) -> str:
-    """Return the NAME of the next node to run.
-
-    A conditional edge is how LangGraph does branching/looping: after `decide`,
-    this function inspects the state and returns either "act" (run the chosen
-    tool, then come back to `decide`) or "correlate" (stop looping). The loop
-    ends when the agent says DONE *or* the iteration budget is hit — the
-    strategy doc's "deterministic cap" that prevents runaway cost.
-    """
-    if state.get("next_action") is None:
-        return "correlate"                       # agent decided it's DONE
-    if state["iterations"] >= state["max_iterations"]:
-        return "correlate"                       # budget exhausted — stop looping
-    return "act"                                 # otherwise, run another tool
